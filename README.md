@@ -1,4 +1,4 @@
-# CONTROLE DE FINANCAS
+# CONTROLE DE FINANÇAS
 
 Site em PHP e MySQL para controle de finanças pessoais. Você cadastra suas contas, registra receitas e despesas e acompanha o saldo e os gastos por categoria, em uma interface moderna com três temas.
 
