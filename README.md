@@ -1,43 +1,126 @@
-# Minhas contas
+# CONTROLE DE FINANCAS
 
-Site em PHP + MySQL para cadastrar e excluir contas e controlar receitas e despesas, com gráficos por categoria e três temas (Fluxo, Noite e Bolso).
+Site em PHP e MySQL para controle de finanças pessoais. Você cadastra suas contas, registra receitas e despesas e acompanha o saldo e os gastos por categoria, em uma interface moderna com três temas.
 
-## Estrutura
+Pensado para ser simples de ler, rodar e publicar: sem framework, sem etapa de build e pronto para o Azure App Service.
+
+## Funcionalidades
+
+- **Contas:** cadastro e exclusão de contas (corrente, poupança, cartão, dinheiro e investimento), cada uma com saldo inicial. Excluir uma conta apaga também os lançamentos dela.
+- **Lançamentos:** registro e exclusão de receitas e despesas, com descrição, valor, categoria, conta e data. Aceita valores no formato brasileiro (`1.234,56`) ou decimal simples (`10.5`).
+- **Resumo:** saldo total em destaque e barra com o que entrou e saiu no mês atual.
+- **Gráficos por categoria:** as 6 principais categorias de despesas e de receitas do mês, com valor e porcentagem. Ao clicar em uma conta, gráficos e lista passam a mostrar só os dados dela.
+- **Temas:** Fluxo (claro), Noite (escuro) e Bolso (verde), com a escolha salva no navegador.
+- **Login:** acesso por usuário e senha, com sessão segura e token CSRF em todos os formulários.
+
+## Tecnologias
+
+| Camada | Escolha |
+|---|---|
+| Linguagem | PHP 8+ (sem framework) |
+| Banco de dados | MySQL, acessado via PDO com prepared statements |
+| Interface | HTML renderizado no servidor, CSS puro e um pouco de JavaScript (troca de tema) |
+| Gráficos | HTML e CSS puro, sem biblioteca |
+| Hospedagem | Azure App Service (Linux) + Azure Database for MySQL |
+| Deploy | GitHub Actions |
+
+## Estrutura do projeto
 
 ```
-index.php            tela única (contas, lançamentos, gráficos)
-login.php, logout.php, auth.php   login, sessão e proteção CSRF
-config.php           conexão PDO e helpers
-style.css            temas e layout
-database/schema.sql  tabelas contas e lancamentos
-.github/workflows/   deploy automático no Azure
+.
+├── index.php                 Tela principal: contas, lançamentos e gráficos
+├── login.php                 Tela de login
+├── logout.php                Encerra a sessão
+├── auth.php                  Sessão, login e proteção CSRF
+├── config.php                Conexão PDO e funções auxiliares
+├── style.css                 Layout e temas
+├── database/
+│   └── schema.sql            Tabelas contas e lancamentos
+├── .github/workflows/
+│   └── azure-deploy.yml      Deploy automático no Azure
+├── .env.example              Modelo das variáveis de ambiente
+└── .gitignore
 ```
+
+## Variáveis de ambiente
+
+Nenhuma credencial fica no código. Tudo é lido do ambiente:
+
+| Variável | Descrição |
+|---|---|
+| `DB_HOST` | Endereço do servidor MySQL |
+| `DB_PORT` | Porta (padrão `3306`) |
+| `DB_NAME` | Nome do banco |
+| `DB_USER` | Usuário do banco |
+| `DB_PASS` | Senha do banco |
+| `DB_SSL` | `1` para conectar com SSL (obrigatório no Azure) |
+| `DB_SSL_CA` | Opcional: caminho do certificado CA (padrão `/etc/ssl/certs/ca-certificates.crt`) |
+| `APP_USER` | Usuário de login do site |
+| `APP_PASS_HASH` | Hash da senha de login |
+
+Para gerar o hash da senha:
+
+```bash
+php -r "echo password_hash('SUA_SENHA', PASSWORD_DEFAULT);"
+```
+
+Se `APP_PASS_HASH` não estiver definida, ninguém consegue entrar.
 
 ## Rodar localmente
 
-```bash
-mysql -u root -p -e "CREATE DATABASE financas CHARACTER SET utf8mb4"
-mysql -u root -p financas < database/schema.sql
+Requisitos: PHP 8 ou superior (com a extensão `pdo_mysql`) e MySQL.
 
-export DB_HOST=127.0.0.1 DB_NAME=financas DB_USER=root DB_PASS=sua_senha
-export APP_USER=admin
-export APP_PASS_HASH="$(php -r 'echo password_hash("123456", PASSWORD_DEFAULT);')"
-php -S localhost:8000
-```
+1. Crie o banco e as tabelas:
 
-## Publicar no Azure
+   ```bash
+   mysql -u root -p -e "CREATE DATABASE financas CHARACTER SET utf8mb4"
+   mysql -u root -p financas < database/schema.sql
+   ```
 
-1. Crie o **Azure Database for MySQL** e importe `database/schema.sql`.
-2. Crie um **App Service** (stack PHP 8.x, Linux).
-3. Em *Variáveis de ambiente* do App Service, defina `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASS` e `DB_SSL=1` (veja `.env.example`).
-   Defina também `APP_USER` e `APP_PASS_HASH` (login do site). Gere o hash com:
-   `php -r "echo password_hash('SUA_SENHA', PASSWORD_DEFAULT);"`
-4. No firewall do MySQL, libere os IPs de saída do App Service (ou o acesso por serviços do Azure).
-5. No GitHub, em *Settings > Secrets and variables > Actions*, crie:
-   - secret `AZURE_WEBAPP_PUBLISH_PROFILE`: o conteúdo do perfil de publicação baixado no App Service;
-   - variable `AZURE_WEBAPP_NAME`: o nome do App Service.
-6. Dê push na branch `main`; o workflow publica sozinho.
+2. Defina as variáveis de ambiente e inicie o servidor.
+
+   Linux ou macOS:
+
+   ```bash
+   export DB_HOST=127.0.0.1 DB_NAME=financas DB_USER=root DB_PASS=sua_senha
+   export APP_USER=admin
+   export APP_PASS_HASH="$(php -r 'echo password_hash("123456", PASSWORD_DEFAULT);')"
+   php -S localhost:8000
+   ```
+
+   Windows (PowerShell):
+
+   ```powershell
+   $env:DB_HOST="127.0.0.1"; $env:DB_NAME="financas"; $env:DB_USER="root"; $env:DB_PASS="sua_senha"
+   $env:APP_USER="admin"
+   $env:APP_PASS_HASH = php -r "echo password_hash('123456', PASSWORD_DEFAULT);"
+   php -S localhost:8000
+   ```
+
+3. Acesse `http://localhost:8000` e entre com o usuário e a senha definidos.
 
 ## Segurança
 
-O acesso exige login (um usuário definido nas variáveis de ambiente), a sessão usa cookie HttpOnly e os formulários têm token CSRF. Use sempre HTTPS (o App Service já fornece) e uma senha forte.
+- Consultas com prepared statements e saída escapada contra XSS.
+- Sessão com cookie HttpOnly, `SameSite=Lax` e `Secure` em HTTPS, com renovação do ID ao entrar.
+- Token CSRF em todos os formulários.
+- Atraso após tentativa de login errada.
+- Segredos apenas em variáveis de ambiente. Nunca suba um arquivo `.env` real para o repositório.
+
+Use sempre HTTPS (o App Service já fornece) e uma senha forte.
+
+## Limitações atuais
+
+- Login de usuário único, sem dados separados por usuário.
+- Contas e lançamentos podem ser criados e excluídos, mas não editados.
+- A lista mostra os 50 lançamentos mais recentes e os gráficos cobrem só o mês atual.
+- Não há bloqueio por excesso de tentativas de login, apenas um pequeno atraso.
+- Sem testes automatizados.
+
+## Próximos passos
+
+- Edição de contas e lançamentos
+- Seleção de mês e período
+- Exportação em CSV
+- Lançamentos recorrentes e metas por categoria
+- Cadastro de múltiplos usuários
